@@ -1,8 +1,46 @@
 import { Worker, type Job } from 'bullmq'
 import { Redis } from 'ioredis'
 import { createHash } from 'crypto'
+import { z } from 'zod'
 import { getDb, errors, errorEvents, projects, eq, and } from '@errorkit/db'
 import { checkAlerts } from './alerts.js'
+
+// Runtime validation schema for job data (SEC-008)
+const stackFrameSchema = z.object({
+  file: z.string().optional(),
+  line: z.number().optional(),
+  col: z.number().optional(),
+  function: z.string().optional(),
+  context_line: z.string().optional(),
+})
+
+const jobDataSchema = z.object({
+  projectId: z.string().uuid(),
+  dsnKey: z.string().min(1).max(64),
+  receivedAt: z.string().datetime(),
+  payload: z.object({
+    message: z.string().min(1).max(2000),
+    level: z.enum(['debug', 'info', 'warning', 'error', 'fatal']),
+    stack_trace: z.array(stackFrameSchema).default([]),
+    breadcrumbs: z.array(z.object({
+      type: z.string().optional(),
+      category: z.string().optional(),
+      message: z.string().optional(),
+      timestamp: z.string().optional(),
+    })).default([]),
+    user: z.object({ id: z.string().optional(), email: z.string().optional() }).optional(),
+    request: z.object({
+      url: z.string().optional(),
+      method: z.string().optional(),
+      headers_subset: z.record(z.string()).optional(),
+    }).optional(),
+    tags: z.record(z.string()).default({}),
+    extra: z.record(z.unknown()).default({}),
+    environment: z.string().max(50).default('production'),
+    release: z.string().max(100).optional(),
+    sdk_version: z.string().max(50).optional(),
+  }),
+})
 
 const REDIS_URL = process.env['REDIS_URL']
 if (!REDIS_URL) {
@@ -56,7 +94,15 @@ function hashString(input: string): string {
 }
 
 async function processIngestJob(job: Job<JobData>): Promise<void> {
-  const { projectId, payload } = job.data
+  // SEC-008: Runtime validation of job data to protect against malformed queue messages
+  const validated = jobDataSchema.safeParse(job.data)
+  if (!validated.success) {
+    console.error(`[worker] Job ${job.id} failed validation:`, validated.error.flatten())
+    // Don't retry invalid jobs — throw non-retryable error
+    throw Object.assign(new Error('Job data validation failed'), { nonRetryable: true })
+  }
+
+  const { projectId, payload } = validated.data
   const db = getDb()
 
   // 1. Extract top frame and compute grouping key

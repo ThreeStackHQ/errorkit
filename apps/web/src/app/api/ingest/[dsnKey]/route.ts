@@ -53,7 +53,7 @@ export async function POST(
   req: NextRequest,
   { params }: { params: { dsnKey: string } }
 ) {
-  // 1MB size check
+  // 1MB size check — check header first for fast-path rejection
   const contentLength = req.headers.get('content-length')
   if (contentLength && parseInt(contentLength) > MAX_PAYLOAD_SIZE) {
     return NextResponse.json({ error: 'Payload too large' }, { status: 413 })
@@ -119,10 +119,15 @@ export async function POST(
       )
     }
 
-    // Parse and validate payload
+    // Parse and validate payload — also enforce body size limit via ArrayBuffer
+    // (catches clients that omit the content-length header)
     let body: unknown
     try {
-      body = await req.json()
+      const rawBuffer = await req.arrayBuffer()
+      if (rawBuffer.byteLength > MAX_PAYLOAD_SIZE) {
+        return NextResponse.json({ error: 'Payload too large' }, { status: 413 })
+      }
+      body = JSON.parse(new TextDecoder().decode(rawBuffer))
     } catch {
       return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 })
     }
