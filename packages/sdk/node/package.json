@@ -1,0 +1,27 @@
+{
+  "name": "@errorkit/node",
+  "version": "0.1.0",
+  "description": "ErrorKit Node.js SDK — Express, Next.js, and standalone Node.js error tracking",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "import": "./dist/index.mjs",
+      "require": "./dist/index.js",
+      "types": "./dist/index.d.ts"
+    }
+  },
+  "scripts": {
+    "build": "tsc",
+    "dev": "tsc --watch",
+    "type-check": "tsc --noEmit"
+  },
+  "dependencies": {},
+  "devDependencies": {
+    "@errorkit/config": "workspace:*",
+    "@types/node": "^20.0.0",
+    "typescript": "^5.4.0"
+  },
+  "files": ["dist", "src"],
+  "keywords": ["error-tracking", "node", "express", "nextjs", "sdk"]
+}

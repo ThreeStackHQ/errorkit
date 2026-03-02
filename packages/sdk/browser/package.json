@@ -1,0 +1,30 @@
+{
+  "name": "@errorkit/js",
+  "version": "0.1.0",
+  "description": "ErrorKit browser SDK — <5KB gzipped error tracking",
+  "main": "dist/errorkit.esm.js",
+  "module": "dist/errorkit.esm.js",
+  "browser": "dist/errorkit.min.js",
+  "exports": {
+    ".": {
+      "import": "./dist/errorkit.esm.js",
+      "default": "./dist/errorkit.min.js"
+    }
+  },
+  "scripts": {
+    "build": "rollup -c rollup.config.mjs",
+    "dev": "rollup -c rollup.config.mjs --watch",
+    "type-check": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@errorkit/config": "workspace:*",
+    "@rollup/plugin-node-resolve": "^15.2.0",
+    "@rollup/plugin-typescript": "^11.1.0",
+    "@rollup/plugin-terser": "^0.4.4",
+    "rollup": "^4.13.0",
+    "tslib": "^2.6.2",
+    "typescript": "^5.4.0"
+  },
+  "files": ["dist", "src"],
+  "keywords": ["error-tracking", "monitoring", "browser", "sdk"]
+}
